@@ -1,136 +1,379 @@
 package courtculture1;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.ActionEvent;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Component;
 
+@Component
 public class CourtCultureFrame extends JFrame {
+
+    private final ProductRepository productRepository;
 
     private JTable productTable;
     private DefaultTableModel tableModel;
-    private JTextField txtId, txtName, txtPrice, txtStock;
+    private JTextField txtId, txtName, txtPrice, txtStock, txtSearch;
     private JComboBox<String> cbCategory;
-    private JLabel lblTotalCart;
+    private JLabel lblTotalCart, lblItemCount, lblTotalProducts;
 
     private List<Product> productList = new ArrayList<>();
     private double cartTotal = 0;
+    private int cartItems = 0;
 
-    public CourtCultureFrame() {
-        setTitle("Court Culture - Basketball Equipment Store Management");
-        setSize(900, 600);
+    // Palet Warna Modern (Court Culture Signature)
+    private final Color BG_MAIN = new Color(241, 245, 249);      // Slate 100
+    private final Color BG_HEADER = new Color(15, 23, 42);       // Slate 900
+    private final Color ACCENT_ORANGE = new Color(234, 88, 12);  // Basketball Orange
+    private final Color CARD_BG = Color.WHITE;
+    private final Color BORDER_COLOR = new Color(226, 232, 240); // Slate 200
+    private final Color TEXT_PRIMARY = new Color(15, 23, 42);
+    private final Color TEXT_MUTED = new Color(100, 116, 139);
+    private final Color BTN_GREEN = new Color(22, 163, 74);
+    private final Color BTN_RED = new Color(220, 38, 38);
+
+    @Autowired
+    public CourtCultureFrame(ProductRepository productRepository) {
+        this.productRepository = productRepository;
+
+        setTitle("Court Culture — Basketball Store Management");
+        setSize(1100, 680);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+        getContentPane().setBackground(BG_MAIN);
+        setLayout(new BorderLayout());
 
-        // Header Panel
-        JPanel headerPanel = new JPanel();
-        headerPanel.setBackground(new Color(20, 24, 30));
-        JLabel lblTitle = new JLabel("COURT CULTURE APP");
-        lblTitle.setFont(new Font("SansSerif", Font.BOLD, 22));
+        // ================= 1. TOP NAVBAR =================
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(BG_HEADER);
+        headerPanel.setBorder(new EmptyBorder(18, 28, 18, 28));
+
+        JPanel brandPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        brandPanel.setOpaque(false);
+
+        JLabel badgeIcon = new JLabel(" CC ");
+        badgeIcon.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        badgeIcon.setForeground(Color.WHITE);
+        badgeIcon.setBackground(ACCENT_ORANGE);
+        badgeIcon.setOpaque(true);
+        badgeIcon.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+        JPanel titleGroup = new JPanel(new GridLayout(2, 1));
+        titleGroup.setOpaque(false);
+        JLabel lblTitle = new JLabel("COURT CULTURE");
+        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
         lblTitle.setForeground(Color.WHITE);
-        headerPanel.add(lblTitle);
+
+        JLabel lblSub = new JLabel("Inventory & Point of Sale System • Spring JDBC");
+        lblSub.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblSub.setForeground(new Color(148, 163, 184));
+
+        titleGroup.add(lblTitle);
+        titleGroup.add(lblSub);
+        brandPanel.add(badgeIcon);
+        brandPanel.add(titleGroup);
+        headerPanel.add(brandPanel, BorderLayout.WEST);
+
+        // Search Box di Navbar
+        JPanel searchWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
+        searchWrap.setOpaque(false);
+
+        txtSearch = new JTextField(20);
+        txtSearch.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        txtSearch.setBackground(new Color(30, 41, 59));
+        txtSearch.setForeground(Color.WHITE);
+        txtSearch.setCaretColor(Color.WHITE);
+        txtSearch.setToolTipText("Cari ID, Nama, atau Kategori...");
+        txtSearch.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(51, 65, 85), 1, true),
+                new EmptyBorder(7, 12, 7, 12)
+        ));
+        txtSearch.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyReleased(KeyEvent e) {
+                filterTable(txtSearch.getText().trim().toLowerCase());
+            }
+        });
+
+        JLabel lblSearchIcon = new JLabel("Cari:");
+        lblSearchIcon.setForeground(new Color(203, 213, 225));
+        lblSearchIcon.setFont(new Font("Segoe UI", Font.BOLD, 13));
+
+        searchWrap.add(lblSearchIcon);
+        searchWrap.add(txtSearch);
+        headerPanel.add(searchWrap, BorderLayout.EAST);
+
         add(headerPanel, BorderLayout.NORTH);
 
-        // Center Panel - Table
-        String[] columnNames = {"ID", "Nama Produk", "Kategori", "Harga (IDR)", "Stok"};
-        tableModel = new DefaultTableModel(columnNames, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false; // Table read-only
-            }
-        };
-        productTable = new JTable(tableModel);
-        productTable.setRowHeight(25);
-        add(new JScrollPane(productTable), BorderLayout.CENTER);
+        // ================= 2. CENTER WORKSPACE =================
+        JPanel workspace = new JPanel(new BorderLayout(20, 0));
+        workspace.setBackground(BG_MAIN);
+        workspace.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        // West Panel - Form Input Produk
-        JPanel formPanel = new JPanel(new GridLayout(7, 2, 8, 8));
-        formPanel.setBorder(BorderFactory.createTitledBorder(" Form Input Produk "));
-        formPanel.setPreferredSize(new Dimension(320, 0));
+        // --- LEFT SIDEBAR: FORM CARD ---
+        RoundedPanel formCard = new RoundedPanel(16, CARD_BG);
+        formCard.setLayout(new BorderLayout());
+        formCard.setPreferredSize(new Dimension(340, 0));
+        formCard.setBorder(new EmptyBorder(20, 20, 20, 20));
 
-        formPanel.add(new JLabel("ID Produk:"));
-        txtId = new JTextField();
-        formPanel.add(txtId);
+        JLabel lblFormTitle = new JLabel("Tambah / Kelola Produk");
+        lblFormTitle.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblFormTitle.setForeground(TEXT_PRIMARY);
+        lblFormTitle.setBorder(new EmptyBorder(0, 0, 14, 0));
+        formCard.add(lblFormTitle, BorderLayout.NORTH);
 
-        formPanel.add(new JLabel("Nama Produk:"));
-        txtName = new JTextField();
-        formPanel.add(txtName);
+        JPanel inputGrid = new JPanel(new GridLayout(10, 1, 0, 4));
+        inputGrid.setOpaque(false);
 
-        formPanel.add(new JLabel("Kategori:"));
+        txtId = createModernInput();
+        txtName = createModernInput();
+        txtPrice = createModernInput();
+        txtStock = createModernInput();
+
         String[] categories = {"Footwear", "Apparel", "Basketballs", "Accessories"};
         cbCategory = new JComboBox<>(categories);
-        formPanel.add(cbCategory);
+        cbCategory.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        cbCategory.setBackground(Color.WHITE);
 
-        formPanel.add(new JLabel("Harga (Rp):"));
-        txtPrice = new JTextField();
-        formPanel.add(txtPrice);
+        inputGrid.add(createLabel("ID Produk (Misal: CC-005)"));
+        inputGrid.add(txtId);
+        inputGrid.add(createLabel("Nama Produk"));
+        inputGrid.add(txtName);
+        inputGrid.add(createLabel("Kategori"));
+        inputGrid.add(cbCategory);
+        inputGrid.add(createLabel("Harga Satuan (Rp)"));
+        inputGrid.add(txtPrice);
+        inputGrid.add(createLabel("Stok Awal"));
+        inputGrid.add(txtStock);
 
-        formPanel.add(new JLabel("Stok:"));
-        txtStock = new JTextField();
-        formPanel.add(txtStock);
+        formCard.add(inputGrid, BorderLayout.CENTER);
 
-        JButton btnAdd = new JButton("Tambah Produk");
-        btnAdd.setBackground(new Color(40, 167, 69));
-        btnAdd.setForeground(Color.WHITE);
+        JPanel actionGrid = new JPanel(new GridLayout(1, 2, 10, 0));
+        actionGrid.setOpaque(false);
+        actionGrid.setBorder(new EmptyBorder(18, 0, 0, 0));
+
+        JButton btnAdd = createModernButton("+ Simpan", BTN_GREEN);
         btnAdd.addActionListener(this::addProduct);
-        formPanel.add(btnAdd);
 
-        JButton btnDelete = new JButton("Hapus Baris");
-        btnDelete.setBackground(new Color(220, 53, 69));
-        btnDelete.setForeground(Color.WHITE);
+        JButton btnDelete = createModernButton("Hapus", BTN_RED);
         btnDelete.addActionListener(this::deleteProduct);
-        formPanel.add(btnDelete);
 
-        add(formPanel, BorderLayout.WEST);
+        actionGrid.add(btnAdd);
+        actionGrid.add(btnDelete);
+        formCard.add(actionGrid, BorderLayout.SOUTH);
 
-        // South Panel - Cart Action & Summary
-        JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        workspace.add(formCard, BorderLayout.WEST);
 
-        JButton btnAddToCart = new JButton("Beli / Tambah ke Keranjang");
-        btnAddToCart.setFont(new Font("SansSerif", Font.BOLD, 14));
-        btnAddToCart.addActionListener(this::addToCart);
-        bottomPanel.add(btnAddToCart, BorderLayout.WEST);
+        // --- RIGHT AREA: TABLE CARD ---
+        RoundedPanel tableCard = new RoundedPanel(16, CARD_BG);
+        tableCard.setLayout(new BorderLayout());
+        tableCard.setBorder(new EmptyBorder(18, 20, 18, 20));
 
-        lblTotalCart = new JLabel("Total Keranjang: Rp 0");
-        lblTotalCart.setFont(new Font("SansSerif", Font.BOLD, 16));
-        bottomPanel.add(lblTotalCart, BorderLayout.EAST);
+        JPanel tableTopBar = new JPanel(new BorderLayout());
+        tableTopBar.setOpaque(false);
+        tableTopBar.setBorder(new EmptyBorder(0, 0, 12, 0));
 
-        add(bottomPanel, BorderLayout.SOUTH);
+        JLabel lblCatalog = new JLabel("Katalog Produk");
+        lblCatalog.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblCatalog.setForeground(TEXT_PRIMARY);
 
-        // Load Data dari Database MySQL XAMPP
+        lblTotalProducts = new JLabel("0 produk terdaftar");
+        lblTotalProducts.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblTotalProducts.setForeground(TEXT_MUTED);
+
+        tableTopBar.add(lblCatalog, BorderLayout.WEST);
+        tableTopBar.add(lblTotalProducts, BorderLayout.EAST);
+        tableCard.add(tableTopBar, BorderLayout.NORTH);
+
+        String[] columns = {"ID", "Nama Produk", "Kategori", "Harga (IDR)", "Stok"};
+        tableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        productTable = new JTable(tableModel);
+        applyTableStyling(productTable);
+
+        JScrollPane scrollPane = new JScrollPane(productTable);
+        scrollPane.setBorder(new LineBorder(BORDER_COLOR, 1));
+        scrollPane.getViewport().setBackground(Color.WHITE);
+        tableCard.add(scrollPane, BorderLayout.CENTER);
+
+        workspace.add(tableCard, BorderLayout.CENTER);
+        add(workspace, BorderLayout.CENTER);
+
+        // ================= 3. BOTTOM CHECKOUT BAR =================
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setBackground(CARD_BG);
+        bottomBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_COLOR),
+                new EmptyBorder(14, 28, 14, 28)
+        ));
+
+        JPanel cartButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        cartButtons.setOpaque(false);
+
+        JButton btnBuy = createModernButton("+ Masukkan Keranjang", ACCENT_ORANGE);
+        btnBuy.addActionListener(this::addToCart);
+
+        JButton btnCheckout = createModernButton("Checkout Sekarang", BG_HEADER);
+        btnCheckout.addActionListener(this::checkoutCart);
+
+        cartButtons.add(btnBuy);
+        cartButtons.add(btnCheckout);
+        bottomBar.add(cartButtons, BorderLayout.WEST);
+
+        JPanel totalInfo = new JPanel(new GridLayout(2, 1));
+        totalInfo.setOpaque(false);
+
+        lblItemCount = new JLabel("Keranjang: 0 item", SwingConstants.RIGHT);
+        lblItemCount.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblItemCount.setForeground(TEXT_MUTED);
+
+        lblTotalCart = new JLabel("Total: Rp 0", SwingConstants.RIGHT);
+        lblTotalCart.setFont(new Font("Segoe UI", Font.BOLD, 19));
+        lblTotalCart.setForeground(ACCENT_ORANGE);
+
+        totalInfo.add(lblItemCount);
+        totalInfo.add(lblTotalCart);
+        bottomBar.add(totalInfo, BorderLayout.EAST);
+
+        add(bottomBar, BorderLayout.SOUTH);
+
         loadDataFromDatabase();
     }
 
-    // 1. Fungsi Load Data dari MySQL XAMPP
+    // ================= CUSTOM UI COMPONENTS =================
+    private JLabel createLabel(String text) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        lbl.setForeground(new Color(71, 85, 105));
+        return lbl;
+    }
+
+    private JTextField createModernInput() {
+        JTextField field = new JTextField();
+        field.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        field.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(203, 213, 225), 1, true),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
+        return field;
+    }
+
+    private JButton createModernButton(String text, Color bgColor) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btn.setBackground(bgColor);
+        btn.setForeground(Color.WHITE);
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
+        btn.setOpaque(true);
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.setPreferredSize(new Dimension(btn.getPreferredSize().width + 24, 38));
+        return btn;
+    }
+
+    private void applyTableStyling(JTable table) {
+        table.setRowHeight(36);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        table.setShowVerticalLines(false);
+        table.setGridColor(new Color(241, 245, 249));
+        table.setSelectionBackground(new Color(255, 237, 213));
+        table.setSelectionForeground(TEXT_PRIMARY);
+
+        JTableHeader header = table.getTableHeader();
+        header.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        header.setBackground(new Color(248, 250, 252));
+        header.setForeground(new Color(51, 65, 85));
+        header.setPreferredSize(new Dimension(0, 38));
+
+        DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                java.awt.Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, col);
+                if (!isSelected) {
+                    c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(248, 250, 252));
+                }
+                setBorder(new EmptyBorder(0, 12, 0, 12));
+                setForeground(TEXT_PRIMARY);
+
+                if (col == 0) {
+                    setHorizontalAlignment(SwingConstants.CENTER);
+                    setFont(new Font("Segoe UI", Font.BOLD, 12));
+                } else if (col == 3) {
+                    setHorizontalAlignment(SwingConstants.RIGHT);
+                    setFont(new Font("Segoe UI", Font.BOLD, 13));
+                } else if (col == 4) {
+                    setHorizontalAlignment(SwingConstants.CENTER);
+                    int stok = Integer.parseInt(value.toString());
+                    setForeground(stok <= 5 ? BTN_RED : BTN_GREEN);
+                    setFont(new Font("Segoe UI", Font.BOLD, 13));
+                } else {
+                    setHorizontalAlignment(SwingConstants.LEFT);
+                }
+                return c;
+            }
+        };
+
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(cellRenderer);
+        }
+
+        table.getColumnModel().getColumn(0).setPreferredWidth(80);
+        table.getColumnModel().getColumn(1).setPreferredWidth(240);
+        table.getColumnModel().getColumn(2).setPreferredWidth(120);
+        table.getColumnModel().getColumn(3).setPreferredWidth(140);
+        table.getColumnModel().getColumn(4).setPreferredWidth(70);
+    }
+
+    // Panel Custom Sudut Melengkung (Rounded Card)
+    private static class RoundedPanel extends JPanel {
+        private final int radius;
+        private final Color bgColor;
+
+        public RoundedPanel(int radius, Color bgColor) {
+            this.radius = radius;
+            this.bgColor = bgColor;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(bgColor);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+            g2.setColor(new Color(226, 232, 240));
+            g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    // ================= DATABASE OPERATIONS =================
     private void loadDataFromDatabase() {
         tableModel.setRowCount(0);
-        productList.clear();
-
-        String query = "SELECT * FROM products";
-        try (Connection conn = Database.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(query)) {
-
-            while (rs.next()) {
-                Product p = new Product(
-                    rs.getString("id"),
-                    rs.getString("name"),
-                    rs.getString("category"),
-                    rs.getDouble("price"),
-                    rs.getInt("stock")
-                );
-                productList.add(p);
+        try {
+            productList = productRepository.findAll();
+            for (Product p : productList) {
                 tableModel.addRow(new Object[]{
                     p.getId(),
                     p.getName(),
@@ -139,12 +382,32 @@ public class CourtCultureFrame extends JFrame {
                     p.getStock()
                 });
             }
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Gagal konek/load data dari Database: " + e.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+            lblTotalProducts.setText(productList.size() + " produk terdaftar");
+        } catch (DataAccessException e) {
+            JOptionPane.showMessageDialog(this, "Gagal load data: " + e.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // 2. Fungsi Tambah Produk (INSERT ke MySQL)
+    private void filterTable(String keyword) {
+        tableModel.setRowCount(0);
+        int count = 0;
+        for (Product p : productList) {
+            if (p.getName().toLowerCase().contains(keyword)
+                    || p.getId().toLowerCase().contains(keyword)
+                    || p.getCategory().toLowerCase().contains(keyword)) {
+                tableModel.addRow(new Object[]{
+                    p.getId(),
+                    p.getName(),
+                    p.getCategory(),
+                    formatRupiah(p.getPrice()),
+                    p.getStock()
+                });
+                count++;
+            }
+        }
+        lblTotalProducts.setText(count + " produk ditampilkan");
+    }
+
     private void addProduct(ActionEvent e) {
         try {
             String id = txtId.getText().trim();
@@ -158,99 +421,84 @@ public class CourtCultureFrame extends JFrame {
                 return;
             }
 
-            // Simpan ke Database XAMPP
-            String query = "INSERT INTO products (id, name, category, price, stock) VALUES (?, ?, ?, ?, ?)";
-            try (Connection conn = Database.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(query)) {
+            productRepository.save(new Product(id, name, category, price, stock));
+            loadDataFromDatabase();
 
-                ps.setString(1, id);
-                ps.setString(2, name);
-                ps.setString(3, category);
-                ps.setDouble(4, price);
-                ps.setInt(5, stock);
-                ps.executeUpdate();
+            txtId.setText("");
+            txtName.setText("");
+            txtPrice.setText("");
+            txtStock.setText("");
 
-                // Refresh Data Tabel GUI
-                loadDataFromDatabase();
-
-                // Reset Field Input
-                txtId.setText("");
-                txtName.setText("");
-                txtPrice.setText("");
-                txtStock.setText("");
-
-                JOptionPane.showMessageDialog(this, "Produk berhasil disimpan ke Database XAMPP!");
-
-            } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(this, "Gagal simpan ke Database: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
-            }
-
+            JOptionPane.showMessageDialog(this, "Produk berhasil disimpan!");
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Harga dan Stok harus berupa angka valid!", "Input Error", JOptionPane.WARNING_MESSAGE);
+        } catch (DataAccessException ex) {
+            JOptionPane.showMessageDialog(this, "Gagal simpan ke Database: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // 3. Fungsi Hapus Produk (DELETE dari MySQL)
     private void deleteProduct(ActionEvent e) {
         int selectedRow = productTable.getSelectedRow();
         if (selectedRow >= 0) {
             String productId = (String) tableModel.getValueAt(selectedRow, 0);
-
-            int confirm = JOptionPane.showConfirmDialog(this, "Yakin ingin menghapus produk " + productId + " dari Database?", "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
+            int confirm = JOptionPane.showConfirmDialog(this, "Hapus produk " + productId + " dari database?", "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
-                String query = "DELETE FROM products WHERE id = ?";
-                try (Connection conn = Database.getConnection();
-                     PreparedStatement ps = conn.prepareStatement(query)) {
-
-                    ps.setString(1, productId);
-                    ps.executeUpdate();
-
-                    // Refresh Tabel
+                try {
+                    productRepository.deleteById(productId);
                     loadDataFromDatabase();
-                    JOptionPane.showMessageDialog(this, "Produk berhasil dihapus dari Database!");
-
-                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(this, "Produk berhasil dihapus!");
+                } catch (DataAccessException ex) {
                     JOptionPane.showMessageDialog(this, "Gagal hapus data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
                 }
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Pilih baris tabel yang ingin dihapus!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pilih baris produk terlebih dahulu!", "Peringatan", JOptionPane.WARNING_MESSAGE);
         }
     }
 
-    // 4. Fungsi Beli / Tambah ke Keranjang (UPDATE Stok di MySQL)
     private void addToCart(ActionEvent e) {
         int selectedRow = productTable.getSelectedRow();
         if (selectedRow >= 0) {
-            Product p = productList.get(selectedRow);
+            String selectedId = (String) tableModel.getValueAt(selectedRow, 0);
+            Product p = productList.stream()
+                    .filter(item -> item.getId().equals(selectedId))
+                    .findFirst()
+                    .orElse(null);
 
-            if (p.getStock() > 0) {
-                int newStock = p.getStock() - 1;
-
-                // Update Stok di Database
-                String query = "UPDATE products SET stock = ? WHERE id = ?";
-                try (Connection conn = Database.getConnection();
-                     PreparedStatement ps = conn.prepareStatement(query)) {
-
-                    ps.setInt(1, newStock);
-                    ps.setString(2, p.getId());
-                    ps.executeUpdate();
-
-                    // Update Keranjang & Refresh
+            if (p != null && p.getStock() > 0) {
+                try {
+                    productRepository.updateStock(p.getId(), p.getStock() - 1);
                     cartTotal += p.getPrice();
-                    lblTotalCart.setText("Total Keranjang: " + formatRupiah(cartTotal));
-
+                    cartItems++;
+                    lblItemCount.setText("Keranjang: " + cartItems + " item");
+                    lblTotalCart.setText("Total: " + formatRupiah(cartTotal));
                     loadDataFromDatabase();
-
-                } catch (SQLException ex) {
+                    if (!txtSearch.getText().trim().isEmpty()) {
+                        filterTable(txtSearch.getText().trim().toLowerCase());
+                    }
+                } catch (DataAccessException ex) {
                     JOptionPane.showMessageDialog(this, "Gagal update stok: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
                 }
             } else {
-                JOptionPane.showMessageDialog(this, "Stok produk ini sudah habis!", "Stok Kosong", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Stok produk habis!", "Stok Kosong", JOptionPane.WARNING_MESSAGE);
             }
         } else {
             JOptionPane.showMessageDialog(this, "Pilih produk dari tabel dulu!", "Informasi", JOptionPane.INFORMATION_MESSAGE);
         }
+    }
+
+    private void checkoutCart(ActionEvent e) {
+        if (cartItems == 0) {
+            JOptionPane.showMessageDialog(this, "Keranjang masih kosong!", "Info", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JOptionPane.showMessageDialog(this,
+                "Checkout Berhasil!\nTotal Item: " + cartItems + " pcs\nTotal Bayar: " + formatRupiah(cartTotal),
+                "Transaksi Selesai", JOptionPane.INFORMATION_MESSAGE);
+        cartTotal = 0;
+        cartItems = 0;
+        lblItemCount.setText("Keranjang: 0 item");
+        lblTotalCart.setText("Total: Rp 0");
     }
 
     private String formatRupiah(double amount) {
@@ -259,8 +507,14 @@ public class CourtCultureFrame extends JFrame {
     }
 
     public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
+        } catch (Exception ignored) {}
+
         SwingUtilities.invokeLater(() -> {
-            new CourtCultureFrame().setVisible(true);
+            ApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class);
+            CourtCultureFrame frame = context.getBean(CourtCultureFrame.class);
+            frame.setVisible(true);
         });
     }
 }
