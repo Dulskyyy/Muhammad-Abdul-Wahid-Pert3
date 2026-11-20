@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Created with Jaspersoft Studio version 6.21.5.final using JasperReports Library version 6.21.5-74d586df47b25dbd05bd0957999819196e59934a  -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="LaporanCourtCulture" language="javascript" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="c055f89d-6edf-437d-8f0b-63d901d3b9d8">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="CourtCultureDB"/>
+	<property name="com.jaspersoft.studio.data.sql.tables" value=""/>
+	<queryString>
+		<![CDATA[SELECT * FROM products]]>
+	</queryString>
+	<field name="id" class="java.lang.String">
+		<property name="com.jaspersoft.studio.field.name" value="id"/>
+		<property name="com.jaspersoft.studio.field.label" value="id"/>
+		<property name="com.jaspersoft.studio.field.tree.path" value="products"/>
+	</field>
+	<field name="name" class="java.lang.String">
+		<property name="com.jaspersoft.studio.field.name" value="name"/>
+		<property name="com.jaspersoft.studio.field.label" value="name"/>
+		<property name="com.jaspersoft.studio.field.tree.path" value="products"/>
+	</field>
+	<field name="category" class="java.lang.String">
+		<property name="com.jaspersoft.studio.field.name" value="category"/>
+		<property name="com.jaspersoft.studio.field.label" value="category"/>
+		<property name="com.jaspersoft.studio.field.tree.path" value="products"/>
+	</field>
+	<field name="price" class="java.lang.Double">
+		<property name="com.jaspersoft.studio.field.name" value="price"/>
+		<property name="com.jaspersoft.studio.field.label" value="price"/>
+		<property name="com.jaspersoft.studio.field.tree.path" value="products"/>
+	</field>
+	<field name="stock" class="java.lang.Integer">
+		<property name="com.jaspersoft.studio.field.name" value="stock"/>
+		<property name="com.jaspersoft.studio.field.label" value="stock"/>
+		<property name="com.jaspersoft.studio.field.tree.path" value="products"/>
+	</field>
+	<background>
+		<band splitType="Stretch"/>
+	</background>
+	<title>
+		<band height="67" splitType="Stretch">
+			<textField>
+				<reportElement x="207" y="20" width="140" height="30" uuid="1bbe543d-f72d-42dd-aece-800e072e68b1"/>
+				<textElement textAlignment="Center"/>
+				<textFieldExpression><![CDATA["LAPORAN KATALOG"]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<pageHeader>
+		<band height="35" splitType="Stretch"/>
+	</pageHeader>
+	<columnHeader>
+		<band height="61" splitType="Stretch">
+			<staticText>
+				<reportElement x="0" y="0" width="111" height="30" uuid="4f88281e-58fa-4884-8d15-0c43c098e2ed">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="7a710a92-1468-44b9-aa0a-50187be509d1"/>
+				</reportElement>
+				<text><![CDATA[id]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="111" y="0" width="111" height="30" uuid="9669dd17-71cd-4460-b40c-6769ebff8d26">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="3661a4b5-f2bf-4891-9b55-5d785469cd98"/>
+				</reportElement>
+				<text><![CDATA[name]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="222" y="0" width="111" height="30" uuid="feb83bc3-c26f-4f7d-a28a-b01180a10f3f">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="84b8fa2f-10e7-4224-b686-f483a897621e"/>
+				</reportElement>
+				<text><![CDATA[category]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="333" y="0" width="111" height="30" uuid="1c1d2f38-2b9f-413a-92ff-168d4e9b7a68">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="e011de7c-4fb0-496c-a480-fc52be4beecf"/>
+				</reportElement>
+				<text><![CDATA[price]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="444" y="0" width="111" height="30" uuid="b3c0b9b2-ebb2-4473-bd9b-f1f8273ec205">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="4c74bc5a-9dba-4074-931c-6ca69252edd6"/>
+				</reportElement>
+				<text><![CDATA[stock]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="30" splitType="Stretch">
+			<property name="com.jaspersoft.studio.unit.height" value="px"/>
+			<textField>
+				<reportElement x="0" y="0" width="111" height="30" uuid="9fc56bcc-8ff4-4335-9d1a-eb4b6b6a6a0a">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="7a710a92-1468-44b9-aa0a-50187be509d1"/>
+				</reportElement>
+				<textFieldExpression><![CDATA[$F{id}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="111" y="0" width="111" height="30" uuid="acda2995-b5e7-4a37-b12c-0f8bb9ce60fc">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="3661a4b5-f2bf-4891-9b55-5d785469cd98"/>
+				</reportElement>
+				<textFieldExpression><![CDATA[$F{name}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="222" y="0" width="111" height="30" uuid="b2f3ff6c-6db7-429e-8dda-561d0887b67a">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="84b8fa2f-10e7-4224-b686-f483a897621e"/>
+				</reportElement>
+				<textFieldExpression><![CDATA[$F{category}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="333" y="0" width="111" height="30" uuid="713cc1b6-e734-4570-bd8f-7a18aa956e4c">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="e011de7c-4fb0-496c-a480-fc52be4beecf"/>
+				</reportElement>
+				<textFieldExpression><![CDATA[$F{price}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="444" y="0" width="111" height="30" uuid="3a655ffa-165d-4e3f-9d27-f0e6f14acb4e">
+					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="4c74bc5a-9dba-4074-931c-6ca69252edd6"/>
+				</reportElement>
+				<textFieldExpression><![CDATA[$F{stock}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<columnFooter>
+		<band height="45" splitType="Stretch"/>
+	</columnFooter>
+	<pageFooter>
+		<band height="54" splitType="Stretch"/>
+	</pageFooter>
+	<summary>
+		<band height="42" splitType="Stretch"/>
+	</summary>
+</jasperReport>
